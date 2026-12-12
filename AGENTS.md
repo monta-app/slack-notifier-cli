@@ -60,4 +60,4 @@ The CLI is designed to run in GitHub Actions and expects specific environment va
 ### Usage Context
 This tool is typically used indirectly through:
 1. [slack-notifier-cli-action](https://github.com/monta-app/slack-notifier-cli-action) - GitHub Action wrapper
-2. [github-workflows](https://github.com/monta-app/github-workflows) - Shared workflow templates
+2. [infra-github-workflows-public](https://github.com/monta-app/infra-github-workflows-public) - Shared workflow templates
