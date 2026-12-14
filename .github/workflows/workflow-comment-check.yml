@@ -7,6 +7,6 @@ permissions: {}
 
 jobs:
   workflow-comment-check:
-    uses: monta-app/infra-github-workflows-public/.github/workflows/workflow-comment-check.yml@main
+    uses: monta-app/infra-github-workflows-public/.github/workflows/workflow-comment-check.yml@main # zizmor: ignore[unpinned-uses] -- Monta's shared workflows track @main on purpose, and Monta's zizmor policy allows monta-app/* at any ref
     permissions:
       contents: read

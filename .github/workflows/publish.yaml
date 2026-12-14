@@ -119,7 +119,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Run changelog cli action
-        uses: monta-app/changelog-cli-action/public@main
+        uses: monta-app/changelog-cli-action/public@main # zizmor: ignore[unpinned-uses] -- Monta's shared actions track @main on purpose, and Monta's zizmor policy allows monta-app/* at any ref
         with:
           service-name: "Slack Notifier Cli"
           github-release: true
