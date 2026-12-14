@@ -31,12 +31,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 1
+          persist-credentials: false
       - name: Check if PR modifies workflow files
         id: workflow-check
         env:
           GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          CHANGED=$(gh pr diff ${{ github.event.pull_request.number }} --name-only | grep -c '^\.github/workflows/' || true)
+          CHANGED=$(gh pr diff "$PR_NUMBER" --name-only | grep -c '^\.github/workflows/' || true)
           echo "workflow_changed=$CHANGED" >> "$GITHUB_OUTPUT"
 
       - name: Run Claude Code
