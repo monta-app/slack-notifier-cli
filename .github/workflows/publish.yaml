@@ -26,19 +26,20 @@ jobs:
   create-tag-and-build:
     runs-on: linux-x64
     permissions:
-      contents: write # git push of the release tag, with checkout's persisted credentials
+      contents: write # creates the release tag through the GitHub API
     outputs:
       new_version: ${{ steps.create_tag.outputs.new_version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Create new version tag
         id: create_tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUMP_TYPE: ${{ inputs.version_bump || 'patch' }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
           LATEST_TAG=$(git tag --sort=-version:refname | head -n 1)
           echo "Latest tag: $LATEST_TAG"
 
@@ -47,7 +48,6 @@ jobs:
           MINOR=$(echo "$VERSION" | cut -d. -f2)
           PATCH=$(echo "$VERSION" | cut -d. -f3)
 
-          BUMP_TYPE="${{ inputs.version_bump || 'patch' }}"
           echo "Version bump type: $BUMP_TYPE"
 
           case "$BUMP_TYPE" in
@@ -65,8 +65,15 @@ jobs:
           echo "Creating new tag: $NEW_VERSION"
           echo "new_version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
 
-          git tag "$NEW_VERSION" -m "Release $NEW_VERSION" -a
-          git push origin "$NEW_VERSION"
+          TAG_SHA=$(gh api "repos/$GITHUB_REPOSITORY/git/tags" \
+            -f tag="$NEW_VERSION" \
+            -f message="Release $NEW_VERSION" \
+            -f object="$(git rev-parse HEAD)" \
+            -f type=commit \
+            --jq .sha)
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f ref="refs/tags/$NEW_VERSION" \
+            -f sha="$TAG_SHA"
       - name: Set up JDK
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
@@ -104,7 +111,7 @@ jobs:
     needs: create-tag-and-build
     timeout-minutes: 5
     permissions:
-      contents: write # changelog action creates the GitHub release with github.token; upload-release-action adds its binaries
+      contents: write # changelog action creates the GitHub release with github.token; gh release upload adds its binaries
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -126,30 +133,18 @@ jobs:
           slack-channel: "C02PDBL6GAU"
       - name: Download all executables
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-      - name: Publish x64 executable
-        uses: svenstaro/upload-release-action@29e53e917877a24fad85510ded594ab3c9ca12de # v2
-        with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: slack-notifier-cli-X64/slack-notifier-cli-X64
-          asset_name: slack-notifier-cli-X64
-          tag: ${{ needs.create-tag-and-build.outputs.new_version }}
-          overwrite: true
-      - name: Publish ARM64 executable
-        uses: svenstaro/upload-release-action@29e53e917877a24fad85510ded594ab3c9ca12de # v2
-        with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: slack-notifier-cli-ARM64/slack-notifier-cli-ARM64
-          asset_name: slack-notifier-cli-ARM64
-          tag: ${{ needs.create-tag-and-build.outputs.new_version }}
-          overwrite: true
-      - name: Publish backwards-compatible executable
-        uses: svenstaro/upload-release-action@29e53e917877a24fad85510ded594ab3c9ca12de # v2
-        with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: slack-notifier-cli-X64/slack-notifier-cli-X64
-          asset_name: slack-notifier-cli
-          tag: ${{ needs.create-tag-and-build.outputs.new_version }}
-          overwrite: true
+      - name: Publish executables
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.create-tag-and-build.outputs.new_version }}
+        run: |
+          cp slack-notifier-cli-X64/slack-notifier-cli-X64 slack-notifier-cli
+          gh release upload "$VERSION" \
+            slack-notifier-cli-X64/slack-notifier-cli-X64 \
+            slack-notifier-cli-ARM64/slack-notifier-cli-ARM64 \
+            slack-notifier-cli \
+            --clobber \
+            --repo "$GITHUB_REPOSITORY"
 
   update-action-repo:
     runs-on: linux-arm64
@@ -163,16 +158,18 @@ jobs:
           repository: monta-app/slack-notifier-cli-action
           token: ${{ secrets.MONTA_BOT_TOKEN }}
           fetch-depth: 0
+          persist-credentials: false
       - name: Update version in action.yml
+        env:
+          VERSION: ${{ needs.create-tag-and-build.outputs.new_version }}
         run: |
-          VERSION="${{ needs.create-tag-and-build.outputs.new_version }}"
           sed -i "s|releases/download/v[0-9]*\.[0-9]*\.[0-9]*/|releases/download/$VERSION/|g" action.yml
           git diff action.yml
       - name: Create or update PR
         env:
           GH_TOKEN: ${{ secrets.MONTA_BOT_TOKEN }}
+          VERSION: ${{ needs.create-tag-and-build.outputs.new_version }}
         run: |
-          VERSION="${{ needs.create-tag-and-build.outputs.new_version }}"
           BRANCH_NAME="chore/update-cli-version"
 
           git config user.name "Monta Bot"
@@ -183,7 +180,9 @@ jobs:
           git checkout -B "$BRANCH_NAME"
           git add action.yml
           git commit -m "chore: update slack-notifier-cli to $VERSION"
-          git push origin "$BRANCH_NAME" --force
+          git -c credential.helper= \
+            -c 'credential.helper=!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f' \
+            push origin "$BRANCH_NAME" --force
 
           PR_BODY=$(cat <<EOF
           Automatically generated PR to update slack-notifier-cli version.
