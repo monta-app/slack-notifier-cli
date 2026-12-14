@@ -39,6 +39,6 @@ jobs:
       pull-requests: read
     steps:
       - name: Run detekt
-        uses: monta-app/detekt-action@main
+        uses: monta-app/detekt-action@main # zizmor: ignore[unpinned-uses] -- Monta's shared actions track @main on purpose, and Monta's zizmor policy allows monta-app/* at any ref
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}

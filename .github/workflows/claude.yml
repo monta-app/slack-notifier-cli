@@ -44,11 +44,11 @@ jobs:
       - name: Run Claude Code
         id: claude-review
         continue-on-error: true
-        uses: anthropics/claude-code-action@28f83620103c48a57093dcc2837eec89e036bb9f # beta
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          prompt: |
-            Read AGENTS.md first — it contains team-specific rules. Apply those rules strictly during your review.
+          claude_args: |
+            --append-system-prompt "Read AGENTS.md first — it contains team-specific rules. Apply those rules strictly during your review."
 
       - name: Fail on unexpected review errors
         if: steps.claude-review.outcome == 'failure' && steps.workflow-check.outputs.workflow_changed == '0'
