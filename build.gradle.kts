@@ -66,6 +66,14 @@ kotlin {
     }
 }
 
+dependencies {
+    constraints {
+        val logbackVersion = "1.6.10"
+        "ktlint"("ch.qos.logback:logback-core:$logbackVersion")
+        "ktlint"("ch.qos.logback:logback-classic:$logbackVersion")
+    }
+}
+
 kotlin.targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget> {
     binaries.all {
         freeCompilerArgs = freeCompilerArgs + "-Xdisable-phases=EscapeAnalysis"
